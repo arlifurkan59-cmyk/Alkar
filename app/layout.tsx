@@ -1,8 +1,9 @@
-﻿import type { Metadata, Viewport } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { SITE_URL } from "../lib/site";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://www.alkarboxing.com"),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "Alkar Boks Atletik Performans | Çorlu Boks",
     template: "%s | Alkar Boks Atletik Performans",
@@ -54,7 +55,7 @@ export const metadata: Metadata = {
     url: "/",
     images: [
       {
-        url: "https://www.alkarboxing.com/opengraph-image.jpg",
+        url: "/opengraph-image.jpg",
         alt: "Alkar Boxing corlu boks antrenmani",
         width: 1200,
         height: 630,
@@ -66,7 +67,7 @@ export const metadata: Metadata = {
     title: "Alkar Boks Atletik Performans | Çorlu Boks",
     description:
       "Çorlu boks ve Alkar Boks atletik performans programlarıyla güç, teknik ve kondisyonunu aynı anda geliştir.",
-    images: ["https://www.alkarboxing.com/opengraph-image.jpg"],
+    images: ["/opengraph-image.jpg"],
   },
   formatDetection: {
     telephone: false,

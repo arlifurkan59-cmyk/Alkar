@@ -1,4 +1,5 @@
-﻿import HomeClientBehavior from "./home-client-behavior";
+import HomeClientBehavior from "./home-client-behavior";
+import { SITE_URL } from "../lib/site";
 
 const WHATSAPP_LINK = "https://wa.me/905531647079";
 const INSTAGRAM_LINK = "https://www.instagram.com/alkarboksperformans/";
@@ -20,7 +21,7 @@ const schemaJson = {
   name: "Alkar Boxing",
   description:
     "Çorlu'da Alkar Boks olarak boks ve atletik performans antrenmanları sunan, aile salonu kültürüyle çalışan profesyonel spor kulübü.",
-  url: "https://www.alkarboxing.com/",
+  url: `${SITE_URL}/`,
   telephone: "+905531647079",
   email: "info@alkarboxing.com",
   address: {
