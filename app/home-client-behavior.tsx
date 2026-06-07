@@ -36,6 +36,8 @@ type MemberPayload = {
   lastPaymentDate: string;
 };
 
+type MemberListFilter = "all" | "expired" | "expiring-soon";
+
 type QuotaGroupKey = "crossfit" | "boxing" | "private-lesson";
 
 type QuotaSetting = {
@@ -865,6 +867,9 @@ function initAdminPanel() {
   const memberFormMessage = document.getElementById("memberFormMessage");
   const memberTableBody = document.getElementById("memberTableBody");
   const memberListSummary = document.getElementById("memberListSummary");
+  const memberFilterButtons = Array.from(
+    document.querySelectorAll<HTMLElement>("[data-member-filter]")
+  );
   const quotaForm = document.getElementById("quotaForm");
   const quotaFormMessage = document.getElementById("quotaFormMessage");
   const quotaCrossfitTotal = document.getElementById("quotaCrossfitTotal");
@@ -910,6 +915,7 @@ function initAdminPanel() {
   let members: MemberRecord[] = [];
   let quotaSettings = cloneQuotaSettings(DEFAULT_QUOTA_SETTINGS);
   let authenticated = false;
+  let activeMemberFilter: MemberListFilter = "all";
   const pendingMemberActions = new Set<string>();
 
   const getMemberActionKey = (memberId: string, action: "collect-monthly" | "delete-member") =>
@@ -970,9 +976,32 @@ function initAdminPanel() {
 
   const renderAll = () => {
     renderQuotaCards(quotaSettings);
-    renderMembers(members, memberTableBody, memberListSummary, pendingMemberActions);
+    renderMembers(
+      members,
+      memberTableBody,
+      memberListSummary,
+      pendingMemberActions,
+      activeMemberFilter,
+      memberFilterButtons
+    );
     renderMetrics(members, metricTotalMembers, metricActiveMembers, metricTotalRevenue);
   };
+
+  memberFilterButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      const filter = button.getAttribute("data-member-filter");
+      if (
+        filter !== "all" &&
+        filter !== "expired" &&
+        filter !== "expiring-soon"
+      ) {
+        return;
+      }
+
+      activeMemberFilter = filter;
+      renderAll();
+    });
+  });
 
   const handleUnauthorized = () => {
     authenticated = false;
@@ -1500,29 +1529,35 @@ function renderMembers(
   members: MemberRecord[],
   tableBody: HTMLElement,
   listSummary: HTMLElement,
-  pendingMemberActions: Set<string>
+  pendingMemberActions: Set<string>,
+  activeFilter: MemberListFilter,
+  filterButtons: HTMLElement[]
 ) {
   tableBody.innerHTML = "";
 
-  if (members.length === 0) {
+  const filteredMembers = members.filter((member) => matchesMemberFilter(member, activeFilter));
+  syncMemberFilterButtons(filterButtons, activeFilter);
+
+  if (filteredMembers.length === 0) {
     const row = document.createElement("tr");
     row.className = "empty-row";
     const cell = document.createElement("td");
     cell.colSpan = 8;
-    cell.textContent = "Henüz üye kaydı bulunmuyor.";
+    cell.textContent =
+      activeFilter === "all"
+        ? "Henüz üye kaydı bulunmuyor."
+        : "Bu filtrede gösterilecek üye bulunmuyor.";
     row.appendChild(cell);
     tableBody.appendChild(row);
-    listSummary.textContent = "Henüz üye yok.";
+    listSummary.textContent =
+      activeFilter === "all" ? "Henüz üye yok." : getFilterSummary(activeFilter, 0, members.length);
     return;
   }
 
   const overdueCount = members.filter((member) => isMonthlyOverdue(member)).length;
-  listSummary.textContent =
-    overdueCount > 0
-      ? `${members.length} üye var. ${overdueCount} aylık ödeme gecikmede.`
-      : `${members.length} üye listelendi.`;
+  listSummary.textContent = getFilterSummary(activeFilter, filteredMembers.length, members.length, overdueCount);
 
-  members.forEach((member) => {
+  filteredMembers.forEach((member) => {
     const row = document.createElement("tr");
 
     const paymentText =
@@ -1641,6 +1676,62 @@ function isMemberActive(member: MemberRecord) {
   return compareDateStrings(member.endDate, getTodayDateString()) >= 0;
 }
 
+function matchesMemberFilter(member: MemberRecord, filter: MemberListFilter) {
+  if (filter === "expired") {
+    return isMembershipExpired(member);
+  }
+
+  if (filter === "expiring-soon") {
+    return hasThreeDaysLeft(member);
+  }
+
+  return true;
+}
+
+function syncMemberFilterButtons(buttons: HTMLElement[], activeFilter: MemberListFilter) {
+  buttons.forEach((button) => {
+    const filter = button.getAttribute("data-member-filter");
+    const isActive = filter === activeFilter;
+    button.classList.toggle("active", isActive);
+    button.setAttribute("aria-pressed", isActive ? "true" : "false");
+  });
+}
+
+function getFilterSummary(
+  filter: MemberListFilter,
+  filteredCount: number,
+  totalCount: number,
+  overdueCount?: number
+) {
+  if (filter === "expired") {
+    return `${filteredCount} üyenin süresi dolmuş durumda.`;
+  }
+
+  if (filter === "expiring-soon") {
+    return `${filteredCount} üyenin paket bitimine 3 gün veya daha az kaldı.`;
+  }
+
+  if ((overdueCount ?? 0) > 0) {
+    return `${totalCount} üye var. ${overdueCount} aylık ödeme gecikmede.`;
+  }
+
+  return `${totalCount} üye listelendi.`;
+}
+
+function isMembershipExpired(member: MemberRecord) {
+  return compareDateStrings(member.endDate, getTodayDateString()) < 0;
+}
+
+function hasThreeDaysLeft(member: MemberRecord) {
+  const today = getTodayDateString();
+  const threeDaysLater = addDaysToDateString(today, 3);
+  if (!threeDaysLater) {
+    return false;
+  }
+
+  return compareDateStrings(member.endDate, today) >= 0 && compareDateStrings(member.endDate, threeDaysLater) <= 0;
+}
+
 function isMonthlyOverdue(member: MemberRecord) {
   if (member.paymentType !== "monthly") {
     return false;
@@ -1698,6 +1789,17 @@ function formatDateToInput(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+function addDaysToDateString(value: string, days: number) {
+  const parsed = parseDateString(value);
+  if (!parsed) {
+    return null;
+  }
+
+  const nextDate = new Date(parsed.year, parsed.month - 1, parsed.day);
+  nextDate.setDate(nextDate.getDate() + days);
+  return formatDateToInput(nextDate);
 }
 
 function getTodayDateString() {

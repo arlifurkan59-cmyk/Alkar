@@ -626,6 +626,11 @@ const pageHtml = String.raw`
                       <h3>Üye Listesi</h3>
                       <p id="memberListSummary">Henüz üye yok.</p>
                   </div>
+                  <div class="member-filter-bar" role="group" aria-label="Üye filtreleri">
+                      <button type="button" class="member-filter-btn active" data-member-filter="all">Tüm Üyeler</button>
+                      <button type="button" class="member-filter-btn" data-member-filter="expired">Ödemesi Bitenler</button>
+                      <button type="button" class="member-filter-btn" data-member-filter="expiring-soon">3 Gün Kalanlar</button>
+                  </div>
                   <div class="member-table-wrap">
                       <table class="member-table">
                           <thead>
